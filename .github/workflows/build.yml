@@ -1,0 +1,39 @@
+name: build-from-zip
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: unzip -q "$(ls -t ./*.zip | head -1)" -d proj
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Build
+        working-directory: proj
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+
+      - name: Publish jar to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          JAR=$(ls proj/build/libs/*.jar | grep -v -e sources -e dev | head -1)
+          gh release create "build-${{ github.run_number }}" "$JAR" \
+            --title "Tree Navigator build ${{ github.run_number }}" \
+            --notes "Скачай .jar из Assets" \
+            --target "${{ github.sha }}"
